@@ -1135,7 +1135,7 @@ useEffect(() => {
   </p>
 
   <Link
-    href="mailto:medigital2000@gmail.com"
+    href="mailto:brandsolutions@medigital.co.in"
     className="mt-4 inline-block text-[#EEAA45] underline underline-offset-4"
   >
     Start a conversation.
@@ -1760,7 +1760,7 @@ return (
   </p>
 
   <Link
-    href="mailto:medigital2000@gmail.com"
+    href="mailto:brandsolutions@medigital.co.in"
     className="mt-4 text-[#EEAA45] underline underline-offset-4"
   >
     Start a conversation.
