@@ -180,7 +180,7 @@ export default function ClientsCarousel({
           to { transform: translateX(-50%); }
         }
         .client-carousel-track {
-          animation: clients-carousel-infinite 32s linear infinite;
+          animation: clients-carousel-infinite 90s linear infinite;
           will-change: transform;
         }
       `}</style>
