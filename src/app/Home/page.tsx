@@ -1536,8 +1536,8 @@ return (
   </div>
 
   {/* Right column: text — use padding instead of translate to shift */}
-  <div className="flex-1 min-w-0 translate-x-[-300px]">
-  <div className="max-w-2xl pl-6">
+  <div className="flex-1 min-w-0 translate-x-[-300px] pointer-events-none">
+  <div className="max-w-2xl pl-6 pointer-events-auto">
     <h2 className="text-5xl lg:text-7xl font-extrabold text-black mb-4 leading-tight">
       The right mix. <br />The right move.
     </h2>

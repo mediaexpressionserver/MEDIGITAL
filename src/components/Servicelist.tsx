@@ -93,7 +93,10 @@ const ServicePillList: React.FC<Props> = ({
                   onMouseEnter={() => setActiveIndex(idx)}
                   onPointerEnter={() => setActiveIndex(idx)}
                 >
-                  <span className="pointer-events-none min-w-0 flex-1 truncate text-left text-base font-medium text-black">
+                  <span
+                    className="pointer-events-auto min-w-0 flex-1 truncate text-left text-base font-medium text-black"
+                    onPointerEnter={() => setActiveIndex(idx)}
+                  >
                     {it.label}
                   </span>
                 </div>
