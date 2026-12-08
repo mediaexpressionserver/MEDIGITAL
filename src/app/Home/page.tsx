@@ -70,6 +70,37 @@ const services: ServiceItem[] = [
   },
 ];
 
+function CaseStudyBackgroundLink({ className }: { className: string }) {
+  const [cursorPosition, setCursorPosition] = useState({ left: 0, top: 0 });
+
+  const updateCursorPosition = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const tooltipWidth = 180;
+    const tooltipHeight = 40;
+    setCursorPosition({
+      left: Math.max(8, Math.min(event.clientX - bounds.left + 14, bounds.width - tooltipWidth)),
+      top: Math.max(8, Math.min(event.clientY - bounds.top + 14, bounds.height - tooltipHeight)),
+    });
+  };
+
+  return (
+    <Link
+      href="/blog"
+      aria-label="Go to Case Studies page"
+      onMouseMove={updateCursorPosition}
+      className={`${className} group cursor-pointer`}
+    >
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute z-[60] whitespace-nowrap rounded-md bg-black/90 px-3 py-2 text-sm font-semibold text-white opacity-0 shadow-lg ring-1 ring-white/40 transition-opacity duration-100 group-hover:opacity-100"
+        style={{ left: cursorPosition.left, top: cursorPosition.top }}
+      >
+        Go to Case Studies
+      </span>
+    </Link>
+  );
+}
+
 export default function Home() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const verticalSectionsRef = useRef<HTMLDivElement | null>(null);
@@ -1032,11 +1063,13 @@ useEffect(() => {
     backgroundImage: "url('/images/Web page.webp')",
   }}
 >
+  <CaseStudyBackgroundLink className="absolute inset-0 z-30" />
+
   {/* Dark overlay */}
-  <div className="absolute inset-0 bg-black/60"></div>
+  <div className="pointer-events-none absolute inset-0 z-0 bg-black/60"></div>
 
   {/* Section Heading */}
-  <div className="relative z-10 flex flex-col justify-center items-center text-center px-4 mb-12">
+  <div className="pointer-events-none relative z-20 mb-12 flex flex-col items-center justify-center px-4 text-center">
     <h2 className="text-3xl font-bold text-[#EEAA45] mb-2">
       Our Portfolio
     </h2>
@@ -1050,15 +1083,7 @@ useEffect(() => {
   </div>
 
   {/* Dynamic Clients Carousel (replaces hardcoded logos) */}
-  <div className="relative z-10 w-full bg-white">
-    <div className="flex justify-center px-4 pt-4">
-      <Link
-        href="/blog"
-        className="inline-flex items-center justify-center rounded-full bg-[#EEAA45] px-5 py-2 text-sm font-bold uppercase tracking-wide text-black shadow-md ring-2 ring-black/10 transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
-      >
-        Case Studies
-      </Link>
-    </div>
+  <div className="relative z-40 w-full bg-white">
     {/* 
       ✅ This uses the same Supabase-powered ClientsCarousel 
       ✅ It’ll automatically fetch and render logos dynamically
@@ -1628,6 +1653,8 @@ return (
   className="w-screen h-screen relative flex items-center justify-between overflow-visible  translate-x-0 bg-cover bg-center bg-no-repeat"
   style={{ backgroundImage: "url('/images/Web page.webp')" }}
 >
+  <CaseStudyBackgroundLink className="absolute inset-0 z-[25]" />
+
   {/* Left side - Rectangle image */}
   <div className="w-1/2 relative h-screen flex items-center justify-start translate-x-[156px]">
     <div className="w-[470px] h-screen relative">
@@ -1638,14 +1665,14 @@ return (
   </div>
 
  
-  <div className="absolute inset-0 rounded-lg flex flex-col justify-center items-start p-8 translate-y-[-150px] translate-x-[150px] z-20 pointer-events-none">
-    <h2 className="text-5xl font-bold text-[#EEAA45] mb-4 pointer-events-auto">
+  <div className="absolute inset-0 z-20 flex -translate-y-[150px] translate-x-[150px] flex-col items-start justify-center rounded-lg p-8 pointer-events-none">
+    <h2 className="mb-4 text-5xl font-bold text-[#EEAA45]">
       Our Portfolio
     </h2>
-    <h1 className="text-2xl font-semibold text-[#EEAA45] mb-2 pointer-events-auto">
+    <h1 className="mb-2 text-2xl font-semibold text-[#EEAA45]">
       We Advertise.<br />We Amaze.
     </h1>
-    <p className="text-white text-[10px] leading-relaxed pointer-events-auto">
+    <p className="text-[10px] leading-relaxed text-white">
       <span className="text-[#EEAA45]">“Don’t tell, show”</span> is our mantra. Our work speaks—bold,<br />
       impactful, unforgettable. Explore our portfolio and see<br />
       the difference!
@@ -1654,19 +1681,9 @@ return (
 
   {/* ABSOLUTE full-bleed carousel at the bottom of Section 6 */}
 <div className="absolute left-0 right-0 bottom-0 z-30">
-  <div className="w-full bg-white shadow-xl">
-    <div className="flex justify-center px-8 pt-4">
-      <Link
-        href="/blog"
-        className="inline-flex items-center justify-center rounded-full bg-[#EEAA45] px-5 py-2 text-sm font-bold uppercase tracking-wide text-black shadow-md ring-2 ring-black/10 transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
-      >
-        Case Studies
-      </Link>
-    </div>
-    <div className="flex h-[200px] w-full items-center justify-center">
-      <div className="w-full max-w-none">
-        <ClientsCarousel apiUrl="/api/clients" />
-      </div>
+  <div className="flex h-[200px] w-full items-center justify-center bg-white shadow-xl">
+    <div className="w-full max-w-none">
+      <ClientsCarousel apiUrl="/api/clients" />
     </div>
   </div>
 </div>
