@@ -178,12 +178,9 @@ const imageSrc =
       const totalWidth = viewportWidth * horizontalSections;
       const horizontalScrollDistance = totalWidth - viewportWidth; // This is how much we need to scroll to see all sections
 
-      const bufferZone = viewportHeight * 0.8;
-      const transitionZone = viewportHeight * 1.2;
-
       const horizontalEnd = horizontalScrollDistance;
-      const bufferEnd = horizontalEnd + bufferZone;
-      const transitionEnd = bufferEnd + transitionZone;
+      const transitionZone = viewportHeight * 1.2;
+      const verticalStart = horizontalEnd + transitionZone;
 
       // helper: compute offsetLeft of `el` relative to `container` using offsetParent chain
       const computeOffsetLeftWithin = (child: HTMLElement, container: HTMLElement) => {
@@ -226,7 +223,7 @@ const imageSrc =
         return;
       }
 
-      // 2) If element is inside the verticalSectionsRef -> compute transitionEnd + offsetTop
+      // 2) If element is inside the vertical sections -> map it after the horizontal sections
       const verticalContainer = verticalSectionsRef.current;
       if (verticalContainer && verticalContainer.contains(el)) {
         const offsetInsideVertical = Math.round(
@@ -234,7 +231,7 @@ const imageSrc =
         );
 
         const headerOffset = 0; // set if you have a fixed header
-        let targetY = Math.max(0, Math.floor(transitionEnd + offsetInsideVertical - headerOffset));
+        let targetY = Math.max(0, Math.floor(verticalStart + offsetInsideVertical - headerOffset));
 
         const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
         const finalY = Math.min(targetY, maxScroll);
@@ -382,12 +379,10 @@ useEffect(() => {
     const horizontalSections = 3; // same as your layout
     const totalWidth = vw * horizontalSections;
     const horizontalScrollDistance = totalWidth - vw;
-    const bufferZone = vh * 0.8;
-    const transitionZone = vh * 1.2;
     const horizontalEnd = horizontalScrollDistance;
-    const bufferEnd = horizontalEnd + bufferZone;
-    const transitionEnd = bufferEnd + transitionZone;
-    return { vw, vh, horizontalScrollDistance, horizontalEnd, bufferEnd, transitionEnd };
+    const transitionZone = vh * 1.2;
+    const verticalStart = horizontalEnd + transitionZone;
+    return { vw, vh, horizontalScrollDistance, horizontalEnd, transitionZone, verticalStart };
   };
 
   // helper: compute offsetLeft of `el` relative to `container` using offsetParent chain
@@ -432,8 +427,8 @@ useEffect(() => {
       const elRect = el.getBoundingClientRect();
       // offset inside the vertical container
       const offsetInside = Math.round(elRect.top - verticalRect.top + (verticalSectionsRef.current.scrollTop || 0));
-      // map to page Y after the horizontal+buffer+transition
-      const targetY = Math.max(0, Math.floor(geom.transitionEnd + offsetInside));
+      // Map vertical section links past the scroll-driven handoff animation.
+      const targetY = Math.max(0, Math.floor(geom.verticalStart + offsetInside));
       const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
       window.scrollTo({ top: Math.min(targetY, maxScroll), behavior: "smooth" });
       setTimeout(() => { try { el.setAttribute("tabindex", "-1"); el.focus({ preventScroll: true }); } catch {} }, 450);
@@ -560,13 +555,11 @@ useEffect(() => {
     const horizontalSections = 3;
     const totalWidth = vw * horizontalSections;
     const horizontalScrollDistance = totalWidth - vw;
+    const transitionZone = vh * 1.2;
 
     setContainerWidth(totalWidth);
     setViewportWidth(vw);
     setViewportHeight(vh);
-
-    const bufferZone = vh * 0.8;
-    const transitionZone = vh * 1.2;
 
     // Match the scroll spacer to the real height of the vertical sections.
     // This prevents extra scrolling after the footer has finished.
@@ -575,11 +568,7 @@ useEffect(() => {
       : 0;
     const verticalContentHeight =
       footerBottom || verticalSectionsRef.current?.scrollHeight || 0;
-    const total =
-      horizontalScrollDistance +
-      bufferZone +
-      transitionZone +
-      verticalContentHeight;
+    const total = horizontalScrollDistance + transitionZone + verticalContentHeight;
 
     setSpacerHeight(Math.max(vh, total));
 
@@ -710,12 +699,9 @@ useEffect(() => {
         const y = window.scrollY || window.pageYOffset;
 
         const horizontalScrollDistance = (viewportWidth * 3) - viewportWidth; // 2 * viewportWidth
-        const bufferZone = viewportHeight * 0.8;
-        const transitionZone = viewportHeight * 1.2;
-
         const horizontalEnd = horizontalScrollDistance;
-        const bufferEnd = horizontalEnd + bufferZone;
-        const transitionEnd = bufferEnd + transitionZone;
+        const transitionZone = viewportHeight * 1.2;
+        const transitionEnd = horizontalEnd + transitionZone;
 
         if (y <= horizontalEnd) {
           // Phase 1: Horizontal scrolling (Hero → Ideas → Services)
@@ -736,37 +722,22 @@ useEffect(() => {
             verticalSectionsRef.current.style.position = "fixed";
             verticalSectionsRef.current.style.zIndex = "10";
           }
-        } else if (y > horizontalEnd && y <= bufferEnd) {
+        } else if (y < transitionEnd) {
+          // Tie the handoff motion to the user's scroll position for a continuous transition.
+          const transitionProgress = Math.min(1, Math.max(0, (y - horizontalEnd) / transitionZone));
           if (containerRef.current) {
-            containerRef.current.style.transform = `translateX(-${horizontalScrollDistance}px)`;
-            containerRef.current.style.position = "fixed";
-            containerRef.current.style.top = "0px";
-            containerRef.current.style.zIndex = "30";
-            containerRef.current.style.opacity = "1";
-          }
-
-          if (verticalSectionsRef.current) {
-            verticalSectionsRef.current.style.opacity = "0";
-            verticalSectionsRef.current.style.pointerEvents = "none";
-            verticalSectionsRef.current.style.transform = "translateY(100vh)";
-            verticalSectionsRef.current.style.position = "fixed";
-            verticalSectionsRef.current.style.zIndex = "10";
-          }
-        } else if (y > bufferEnd && y <= transitionEnd) {
-          const transitionProgress = (y - bufferEnd) / transitionZone;
-          const slideUpDistance = transitionProgress * viewportHeight;
-          if (containerRef.current) {
+            const slideUpDistance = transitionProgress * viewportHeight;
             containerRef.current.style.transform = `translateX(-${horizontalScrollDistance}px) translateY(-${slideUpDistance}px)`;
             containerRef.current.style.position = "fixed";
             containerRef.current.style.top = "0px";
             containerRef.current.style.zIndex = "20";
-            containerRef.current.style.opacity = `${1 - transitionProgress * 0.8}`;
+            containerRef.current.style.opacity = "1";
           }
 
           if (verticalSectionsRef.current) {
             const slideInDistance = viewportHeight * (1 - transitionProgress);
-            verticalSectionsRef.current.style.opacity = `${transitionProgress}`;
-            verticalSectionsRef.current.style.pointerEvents = transitionProgress > 0.5 ? "auto" : "none";
+            verticalSectionsRef.current.style.opacity = "1";
+            verticalSectionsRef.current.style.pointerEvents = "auto";
             verticalSectionsRef.current.style.transform = `translateY(${slideInDistance}px)`;
             verticalSectionsRef.current.style.position = "fixed";
             verticalSectionsRef.current.style.zIndex = "25";
@@ -775,10 +746,11 @@ useEffect(() => {
           const verticalScroll = y - transitionEnd;
 
           if (containerRef.current) {
-            containerRef.current.style.transform = `translateX(-${horizontalScrollDistance}px) translateY(-${viewportHeight * 2}px)`;
+            containerRef.current.style.transform = `translateX(-${horizontalScrollDistance}px) translateY(-${viewportHeight}px)`;
             containerRef.current.style.position = "fixed";
+            containerRef.current.style.top = "0px";
             containerRef.current.style.zIndex = "10";
-            containerRef.current.style.opacity = "0";
+            containerRef.current.style.opacity = "1";
           }
 
           if (verticalSectionsRef.current) {
@@ -1078,12 +1050,20 @@ useEffect(() => {
   </div>
 
   {/* Dynamic Clients Carousel (replaces hardcoded logos) */}
-  <div className="relative z-10 w-full bg-white py-10 flex justify-center items-center">
+  <div className="relative z-10 w-full bg-white">
+    <div className="flex justify-center px-4 pt-4">
+      <Link
+        href="/blog"
+        className="inline-flex items-center justify-center rounded-full bg-[#EEAA45] px-5 py-2 text-sm font-bold uppercase tracking-wide text-black shadow-md ring-2 ring-black/10 transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
+      >
+        Case Studies
+      </Link>
+    </div>
     {/* 
       ✅ This uses the same Supabase-powered ClientsCarousel 
       ✅ It’ll automatically fetch and render logos dynamically
     */}
-    <div className="w-full max-w-none">
+    <div className="flex w-full max-w-none items-center justify-center py-8">
       <ClientsCarousel apiUrl="/api/clients" />
     </div>
   </div>
@@ -1123,6 +1103,14 @@ useEffect(() => {
     <br />
     Take a look around.
   </p>
+
+  <a
+    href="/images/ME%20DIGITAL%20COMPANY%20PROFILE%20LQ.pdf"
+    download="ME DIGITAL COMPANY PROFILE LQ.pdf"
+    className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#EEAA45] px-6 py-3 font-semibold text-black shadow-lg transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
+  >
+    Download company profile
+  </a>
 
   <div className="mx-auto my-6 h-px w-full max-w-md bg-white" />
 
@@ -1593,7 +1581,7 @@ return (
       </p>
     </header>
 
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {[
         {
           title: "Listen & Understand",
@@ -1616,12 +1604,13 @@ return (
       ].map((step) => (
         <article
           key={step.title}
-          className="group min-h-48 rounded-xl border border-[#EEAA45]/70 bg-black/40 p-6 transition-colors duration-300 hover:bg-[#EEAA45] focus-within:bg-[#EEAA45]"
+          tabIndex={0}
+          className="group min-h-[72px] overflow-hidden rounded-xl border border-[#EEAA45]/70 bg-black/40 p-3 transition-all duration-300 ease-out hover:z-20 hover:min-h-[176px] hover:bg-[#EEAA45] hover:shadow-xl focus-within:z-20 focus-within:min-h-[176px] focus-within:bg-[#EEAA45] focus-within:shadow-xl"
         >
-          <h3 className="text-xl font-bold text-[#EEAA45] transition-colors group-hover:text-black group-focus-within:text-black">
+          <h3 className="text-sm font-bold text-[#EEAA45] transition-colors group-hover:text-black group-focus-within:text-black">
             {step.title}
           </h3>
-          <p className="mt-4 translate-y-2 text-base leading-relaxed text-black opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+          <p className="mt-0 max-h-0 translate-y-2 overflow-hidden text-sm leading-relaxed text-black opacity-0 transition-all duration-300 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:mt-3 group-focus-within:max-h-40 group-focus-within:translate-y-0 group-focus-within:opacity-100">
             {step.description}
           </p>
         </article>
@@ -1665,10 +1654,19 @@ return (
 
   {/* ABSOLUTE full-bleed carousel at the bottom of Section 6 */}
 <div className="absolute left-0 right-0 bottom-0 z-30">
-  <div className="w-full bg-white shadow-xl h-[200px] flex items-center justify-center">
-    {/* You can adjust h-[400px] → 300px / 500px depending on your design */}
-    <div className="w-full max-w-none">
-      <ClientsCarousel apiUrl="/api/clients" />
+  <div className="w-full bg-white shadow-xl">
+    <div className="flex justify-center px-8 pt-4">
+      <Link
+        href="/blog"
+        className="inline-flex items-center justify-center rounded-full bg-[#EEAA45] px-5 py-2 text-sm font-bold uppercase tracking-wide text-black shadow-md ring-2 ring-black/10 transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
+      >
+        Case Studies
+      </Link>
+    </div>
+    <div className="flex h-[200px] w-full items-center justify-center">
+      <div className="w-full max-w-none">
+        <ClientsCarousel apiUrl="/api/clients" />
+      </div>
     </div>
   </div>
 </div>
@@ -1748,6 +1746,14 @@ return (
     <br />
     Take a look around.
   </p>
+
+  <a
+    href="/images/ME%20DIGITAL%20COMPANY%20PROFILE%20LQ.pdf"
+    download="ME DIGITAL COMPANY PROFILE LQ.pdf"
+    className="mt-6 inline-flex items-center justify-center rounded-lg bg-[#EEAA45] px-6 py-3 font-semibold text-black shadow-lg transition-colors duration-200 hover:bg-[#d99022] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#EEAA45]"
+  >
+    Download company profile
+  </a>
 
   <div className="w-full h-px bg-white my-6" />
 

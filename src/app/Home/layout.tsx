@@ -1,7 +1,7 @@
 import React from "react";
 
 export const metadata = {
-  title: "Horizontal Scroll Website",
+  title: "Medigital",
 };
 
 export default function HorizontalScrollLayout({
