@@ -5,7 +5,7 @@ import Image from "next/image";
 import Header from "@/components/Header";
 import BackButtonClient from "./BackButtonClient"; // if present
 import MediaGallery from "@/components/MediaGallery";
-import { getClientsBlog } from "@/lib/getClientsBlog";
+import { getClientBlogBySlug, getClientsBlog } from "@/lib/getClientsBlog";
 
 export const metadata = {
   title: "Blog2",
@@ -19,17 +19,16 @@ export default async function Blog2DetailPage({
   const resolvedParams = await params;
   const slug = String(resolvedParams?.slug ?? "").trim();
 
-  const clients = await getClientsBlog();
-
   const normalizedSlug = slug.toLowerCase().trim();
-
-  const client = (clients || []).find((c: any) => {
-    const s = (c.blog_slug ?? c.blogSlug ?? "")
-      .toString()
-      .toLowerCase()
-      .trim();
-    return s === normalizedSlug;
-  });
+  const directClient = await getClientBlogBySlug(normalizedSlug);
+  const client = directClient ??
+    (await getClientsBlog()).find((c: any) => {
+      const s = (c.blog_slug ?? c.blogSlug ?? "")
+        .toString()
+        .toLowerCase()
+        .trim();
+      return s === normalizedSlug;
+    });
 
   if (!client) {
     return (
@@ -90,7 +89,7 @@ export default async function Blog2DetailPage({
           alt=""
           fill
           sizes="100vw"
-          style={{ objectFit: "cover", willChange: "transform" }}
+          style={{ objectFit: "cover" }}
         />
         <div className="absolute inset-0 bg-black/40" />
       </div>

@@ -162,3 +162,38 @@ export async function readClientsData(): Promise<ClientRow[]> {
     return [];
   }
 }
+
+export async function readClientSummaries(): Promise<ClientRow[]> {
+  const toSummary = (row: Record<string, any>) => ({
+    id: String(row.id ?? row.client_name ?? row.clientName ?? ""),
+    clientName: row.client_name ?? row.clientName ?? row.name ?? "",
+    logoUrl: row.logo_url ?? row.logoUrl ?? row.logo ?? "",
+    blogTitle: row.blog_title ?? row.blogTitle ?? row.title ?? "",
+    blogSlug: row.blog_slug ?? row.blogSlug ?? row.slug ?? "",
+    createdAt: row.created_at ?? row.createdAt ?? null,
+  });
+
+  try {
+    if (supabaseAdmin) {
+      const { data, error } = await supabaseAdmin
+        .from("clients")
+        .select("id,client_name,logo_url,blog_title,blog_slug,created_at")
+        .order("created_at", { ascending: false });
+
+      if (!error && Array.isArray(data)) return data.map(toSummary);
+      console.warn("readClientSummaries: Supabase returned error, falling back:", error);
+    }
+  } catch (err) {
+    console.warn("readClientSummaries: Supabase fetch failed, falling back to local file.", err);
+  }
+
+  try {
+    const filePath = path.join(process.cwd(), "data", "clients.json");
+    const raw = await fs.readFile(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(toSummary) : [];
+  } catch (err) {
+    console.warn("readClientSummaries: failed to read local data file:", err);
+    return [];
+  }
+}

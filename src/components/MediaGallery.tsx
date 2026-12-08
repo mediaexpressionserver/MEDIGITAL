@@ -14,111 +14,6 @@ type MediaItem = {
 export default function MediaGallery({ media }: { media: MediaItem[] }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState<number>(0);
-  const [computedPosters, setComputedPosters] = useState<Record<string, string>>({}); // src -> dataURL
-
-  // generate lightweight poster for videos when possible (non-blocking)
-  useEffect(() => {
-    let cancelled = false;
-
-    async function maybeGeneratePoster(item: MediaItem) {
-      if (item.type !== "video") return;
-      if (item.poster) return;
-      if (computedPosters[item.src]) return;
-
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const video = document.createElement("video");
-          video.crossOrigin = "anonymous";
-          video.src = item.src;
-          video.muted = true;
-          video.playsInline = true;
-
-          const cleanup = () => {
-            try {
-              video.removeAttribute("src");
-              // @ts-ignore
-              video.load?.();
-            } catch {}
-          };
-
-          const onLoaded = () => {
-            try {
-              const time = Math.min(
-                0.5,
-                video.duration ? Math.max(0, Math.min(0.5, video.duration / 10)) : 0
-              );
-              const onSeeked = () => {
-                try {
-                  const canvas = document.createElement("canvas");
-                  canvas.width = Math.min(640, video.videoWidth || 640);
-                  canvas.height = Math.min(360, video.videoHeight || 360);
-                  const ctx = canvas.getContext("2d");
-                  if (!ctx) {
-                    cleanup();
-                    reject(new Error("Canvas 2D not available"));
-                    return;
-                  }
-                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                  const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
-                  if (!cancelled) setComputedPosters((prev) => ({ ...prev, [item.src]: dataUrl }));
-                  cleanup();
-                  resolve();
-                } catch (err) {
-                  cleanup();
-                  reject(err);
-                }
-              };
-
-              const onSeekErr = (ev: any) => {
-                cleanup();
-                reject(ev || new Error("Video seek error"));
-              };
-
-              // seek to frame
-              video.currentTime = time;
-              video.addEventListener("seeked", onSeeked, { once: true });
-              video.addEventListener("error", onSeekErr, { once: true });
-            } catch (err) {
-              cleanup();
-              reject(err);
-            }
-          };
-
-          video.addEventListener("loadedmetadata", onLoaded, { once: true });
-          video.addEventListener(
-            "error",
-            (e) => {
-              cleanup();
-              reject(new Error("Video load error"));
-            },
-            { once: true }
-          );
-
-          // safety timeout
-          setTimeout(() => {
-            cleanup();
-            reject(new Error("Poster generation timeout"));
-          }, 5000);
-        });
-      } catch {
-        // ignore poster generation failures (CORS, etc)
-      }
-    }
-
-    (async () => {
-      for (const item of media) {
-        if (cancelled) break;
-        if (item.type === "video" && !item.poster && !computedPosters[item.src]) {
-          maybeGeneratePoster(item).catch(() => {});
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [media]);
 
   // open at specific index
   function openAt(i: number) {
@@ -155,7 +50,7 @@ export default function MediaGallery({ media }: { media: MediaItem[] }) {
   if (!media || media.length === 0) return null;
 
   const active = media[index];
-  const activePoster = active?.poster ?? computedPosters[active?.src ?? ""];
+  const activePoster = active?.poster;
 
   return (
     <>
@@ -170,9 +65,9 @@ export default function MediaGallery({ media }: { media: MediaItem[] }) {
             title={m.alt || `${m.type}-${i}`}
           >
             {m.type === "image" ? (
-              <Image src={m.src} alt={m.alt || `image-${i}`} fill style={{ objectFit: "cover" }} />
-            ) : (m.poster || computedPosters[m.src]) ? (
-              <Image src={m.poster ?? computedPosters[m.src]} alt={m.alt || `video-${i}`} fill style={{ objectFit: "cover" }} />
+              <Image src={m.src} alt={m.alt || `image-${i}`} fill sizes="(min-width: 640px) 25vw, 50vw" style={{ objectFit: "cover" }} />
+            ) : m.poster ? (
+              <Image src={m.poster} alt={m.alt || `video-${i}`} fill sizes="(min-width: 640px) 25vw, 50vw" style={{ objectFit: "cover" }} />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-sm text-gray-600">Video</div>
             )}
@@ -248,7 +143,7 @@ export default function MediaGallery({ media }: { media: MediaItem[] }) {
             <div className="flex items-center justify-center p-6">
               {active.type === "image" ? (
                 <div className="relative w-full h-[60vh] md:h-[70vh]">
-                  <Image src={active.src} alt={active.alt || "image"} fill style={{ objectFit: "contain" }} />
+                  <Image src={active.src} alt={active.alt || "image"} fill sizes="(min-width: 768px) 80vw, 100vw" style={{ objectFit: "contain" }} />
                 </div>
               ) : (
                 <div className="w-full">
@@ -295,11 +190,6 @@ export default function MediaGallery({ media }: { media: MediaItem[] }) {
                 <span className="font-medium">{index + 1}</span> / {media.length} —{" "}
                 <span className="text-sm">{active.alt ?? (active.type === "video" ? "Video" : "Image")}</span>
               </div>
-              {active.type === "video" && !activePoster && !computedPosters[active.src] && (
-                <div className="mt-1 text-xs text-amber-300">
-                  Thumbnail not available (possible CORS). Video should still play if URL is public.
-                </div>
-              )}
             </div>
           </div>
         </div>

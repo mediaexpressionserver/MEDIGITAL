@@ -13,6 +13,7 @@ type ClientBlog2 = {
   // blog2-specific fields (preferred)
   blog2Title?: string;
   blog2Slug?: string;
+  blog2Preview?: string;
   blog2BodyHtml?: string;
   blog2FeatureImageUrl?: string;
   blog2Images?: string[];
@@ -27,6 +28,21 @@ type ClientBlog2 = {
   created_at?: string;
 };
 
+function stripHtmlToText(html?: string) {
+  return String(html ?? "")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?\s*>|<\/(p|div|li|h[1-6])\s*>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export default function Blog2ListPage() {
   const [clients, setClients] = useState<ClientBlog2[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,45 +52,29 @@ export default function Blog2ListPage() {
     async function fetchClients() {
       setLoading(true);
       try {
-        // Try the blog2-specific admin endpoint first, then fall back to other endpoints
-        const endpoints = [
-          "/api/admin/clients_blog2",
-          `${window.location.origin}/api/admin/clients_blog2`,
-          "/api/admin/clients",
-          "/api/clients",
-          `${window.location.origin}/api/admin/clients`,
-          `${window.location.origin}/api/clients`,
-        ];
-
-        let data: any[] = [];
-        for (const ep of endpoints) {
+        const readRows = async (endpoint: string) => {
           try {
-            const res = await fetch(ep, { cache: "no-store" });
-            if (!res.ok) continue;
+            const res = await fetch(endpoint, { cache: "no-store" });
+            if (!res.ok) return [];
             const parsed = await res.json();
-            if (Array.isArray(parsed)) {
-              data = parsed;
-              break;
-            }
-            // handle shapes like { clients: [...] } or { data: [...] }
-            if (parsed && Array.isArray(parsed.clients)) {
-              data = parsed.clients;
-              break;
-            }
-            if (parsed && Array.isArray(parsed.data)) {
-              data = parsed.data;
-              break;
-            }
-          } catch (err) {
-            // try next endpoint
-            // eslint-disable-next-line no-console
-            console.warn(`fetch ${ep} failed:`, err);
+            if (Array.isArray(parsed)) return parsed;
+            if (Array.isArray(parsed?.clients)) return parsed.clients;
+            if (Array.isArray(parsed?.data)) return parsed.data;
+            return [];
+          } catch {
+            return [];
           }
-        }
+        };
+
+        let data = await readRows("/api/admin/clients_blog2?summary=1");
+        if (data.length === 0) data = await readRows("/api/admin/clients");
 
         // Normalize into ClientBlog2 shape (prefer blog2 fields)
         const normalized: ClientBlog2[] = (data || []).map((item: any, idx: number) => {
           const createdAt = item.created_at ?? item.createdAt ?? "";
+          const blog2Images = item.blog2_images ?? item.blog2Images ?? [];
+          const images = item.images ?? item.imageUrls ?? [];
+          const blogBody = item.blog2_body_html ?? item.blog2BodyHtml ?? item.blog_body_html ?? item.blogBodyHtml;
           return {
             id: String(item.id ?? item._id ?? item.client_id ?? item.clientId ?? item.slug ?? item.blog_slug ?? `tmp-${idx}`),
             clientName: item.client_name ?? item.clientName ?? item.name ?? "",
@@ -82,16 +82,18 @@ export default function Blog2ListPage() {
             // prefer blog2 fields
             blog2Title: item.blog2_title ?? item.blog2Title ?? undefined,
             blog2Slug: item.blog2_slug ?? item.blog2Slug ?? undefined,
-            blog2BodyHtml: item.blog2_body_html ?? item.blog2BodyHtml ?? undefined,
-            blog2FeatureImageUrl: item.blog2_feature_image ?? item.blog2FeatureImage ?? undefined,
-            blog2Images: item.blog2_images ?? item.blog2Images ?? undefined,
-            blog2Videos: item.blog2_videos ?? item.blog2Videos ?? undefined,
+            blog2Preview: item.blog2_preview ?? stripHtmlToText(blogBody).slice(0, 360),
+            blog2FeatureImageUrl:
+              item.blog2_feature_image ??
+              item.blog2FeatureImage ??
+              (Array.isArray(blog2Images) ? blog2Images[0] : undefined) ??
+              item.blog_feature_image ??
+              item.blogFeatureImage ??
+              (Array.isArray(images) ? images[0] : undefined) ??
+              undefined,
             // fallback / legacy (if no blog2 present)
             blogTitle: item.blog_title ?? item.blogTitle ?? undefined,
             blogSlug: item.blog_slug ?? item.blogSlug ?? item.slug ?? undefined,
-            blogBodyHtml: item.blog_body_html ?? item.blogBodyHtml ?? undefined,
-            blogFeatureImageUrl: item.blog_feature_image ?? item.blogFeatureImage ?? undefined,
-            images: item.images ?? item.imageUrls ?? undefined,
             createdAt,
             created_at: createdAt,
           };
@@ -138,13 +140,7 @@ export default function Blog2ListPage() {
   const initialPosts = blog2Clients.slice(0, INITIAL_COUNT);
   const remainingPosts = blog2Clients.slice(INITIAL_COUNT);
 
-  // helper: pick a display image (blog2 feature image first, then blog2Images, then fallbacks)
-  const pickImage = (c: ClientBlog2) =>
-    (c.blog2FeatureImageUrl as string) ||
-    (c.blog2Images && c.blog2Images.length > 0 ? c.blog2Images[0] : null) ||
-    (c.blogFeatureImageUrl as string) ||
-    (c.images && c.images.length > 0 ? c.images[0] : null) ||
-    null;
+  const pickImage = (c: ClientBlog2) => c.blog2FeatureImageUrl || null;
 
   // helper: pick title & slug to link to blog2 page
   const pickTitle = (c: ClientBlog2) => {
@@ -165,24 +161,6 @@ export default function Blog2ListPage() {
     return dt.toLocaleDateString();
   };
 
-  // ---- helpers for preview ----
-  // strip HTML tags to plain text (client-side)
-  function stripHtml(html: string | undefined) {
-    if (!html) return "";
-    try {
-      const doc = typeof document !== "undefined" ? document : null;
-      if (doc) {
-        const tmp = doc.createElement("div");
-        tmp.innerHTML = html;
-        return tmp.textContent || tmp.innerText || "";
-      }
-      // Fallback naive strip for non-browser env (unlikely here)
-      return html.replace(/<[^>]+>/g, "");
-    } catch {
-      return html.replace(/<[^>]+>/g, "");
-    }
-  }
-
   // style object that clamps to 5 lines with ellipsis
   const lineClampStyle: React.CSSProperties = {
     display: "-webkit-box",
@@ -193,18 +171,17 @@ export default function Blog2ListPage() {
     maxHeight: "8.25rem", // approximate (5 lines * ~1.65rem line-height) to avoid layout jumps on non-webkit
   };
 
-  // Shared card component (inline) for consistency between initial & remaining lists
-  function Blog2Card({ client }: { client: ClientBlog2 }) {
+  // Render cards as elements so show-all updates do not remount the entire grid.
+  function renderBlog2Card(client: ClientBlog2) {
     const title = pickTitle(client);
     const rawSlug = pickSlug(client);
     const slugForHref = canonicalSlug(rawSlug);
     const image = pickImage(client);
-    const fullPlain = stripHtml(client.blog2BodyHtml ?? client.blogBodyHtml ?? "");
-    const previewText = fullPlain.trim();
+    const previewText = client.blog2Preview?.trim() || "No preview available.";
 
     // if no slug, we skip (calling code ensures)
     return (
-      <article className="group bg-white rounded-xl shadow-sm hover:shadow-md overflow-hidden flex flex-col">
+      <article key={client.id} className="group bg-white rounded-xl shadow-sm hover:shadow-md overflow-hidden flex flex-col">
         {/* Feature image inside the card */}
         <div className="relative w-full h-64 bg-gray-100 overflow-hidden">
           {image ? (
@@ -212,6 +189,7 @@ export default function Blog2ListPage() {
               src={image}
               alt={title}
               fill
+              sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
               className="object-contain transform transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
@@ -275,7 +253,7 @@ export default function Blog2ListPage() {
 
   return (
     <main
-      className="relative min-h-screen w-full bg-fixed bg-cover bg-center bg-no-repeat"
+      className="relative min-h-screen w-full bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/images/Blogpagebg.png')" }}
     >
       <div className="absolute inset-0 bg-black/40" />
@@ -297,7 +275,7 @@ export default function Blog2ListPage() {
               {initialPosts.map((client) => {
                 const slug = pickSlug(client);
                 if (!slug) return null;
-                return <Blog2Card key={client.id} client={client} />;
+                return renderBlog2Card(client);
               })}
             </section>
 
@@ -312,7 +290,7 @@ export default function Blog2ListPage() {
                     {remainingPosts.map((client) => {
                       const slug = pickSlug(client);
                       if (!slug) return null;
-                      return <Blog2Card key={client.id} client={client} />;
+                      return renderBlog2Card(client);
                     })}
                   </div>
                 </div>

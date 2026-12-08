@@ -13,3 +13,19 @@ export async function getClientsBlog() {
 
   return data ?? [];
 }
+
+export async function getClientBlogBySlug(slug: string) {
+  const { data, error } = await supabaseAdmin
+    .from("clients")
+    .select("*")
+    .eq("blog_slug", slug)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    console.error("getClientBlogBySlug error:", error);
+    return null;
+  }
+
+  return data ?? null;
+}

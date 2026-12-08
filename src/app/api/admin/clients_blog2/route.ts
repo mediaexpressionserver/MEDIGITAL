@@ -52,9 +52,30 @@ function normalizeRow(row: Record<string, any>) {
   };
 }
 
-export async function GET() {
+function makePreview(html: unknown, maxLength = 360) {
+  const text = String(html ?? "")
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<br\s*\/?\s*>|<\/(p|div|li|h[1-6])\s*>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;|&#160;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return text.length > maxLength ? `${text.slice(0, maxLength).trimEnd()}…` : text;
+}
+
+export async function GET(request: Request) {
   try {
-    const resp = await supabaseAdmin.from(TABLE).select("*").order("created_at", { ascending: false });
+    const summary = new URL(request.url).searchParams.get("summary") === "1";
+    const columns = summary
+      ? "id,client_name,logo_url,blog2_title,blog2_slug,blog2_body_html,blog2_feature_image,blog2_images,created_at"
+      : "*";
+    const resp = await supabaseAdmin.from(TABLE).select(columns).order("created_at", { ascending: false });
     const error = (resp as any).error ?? null;
     const data = (resp as any).data ?? resp;
 
@@ -65,6 +86,23 @@ export async function GET() {
     if (!Array.isArray(data)) {
       console.warn("[GET /api/admin/clients_blog2] unexpected data shape:", data);
       return NextResponse.json([], { status: 200 });
+    }
+
+    if (summary) {
+      const rows = data.map((row: Record<string, any>) => {
+        const images = parseMaybeArrayField(row.blog2_images);
+        return {
+          id: row.id,
+          client_name: row.client_name ?? row.clientName ?? "",
+          logo_url: row.logo_url ?? row.logoUrl ?? row.logo ?? "",
+          blog2_title: row.blog2_title ?? row.blog2Title ?? "",
+          blog2_slug: row.blog2_slug ?? row.blog2Slug ?? "",
+          blog2_feature_image: row.blog2_feature_image ?? images[0] ?? null,
+          blog2_preview: makePreview(row.blog2_body_html ?? row.blog2BodyHtml),
+          created_at: row.created_at ?? row.createdAt ?? null,
+        };
+      });
+      return NextResponse.json(rows, { status: 200 });
     }
 
     const rows = data.map(normalizeRow);

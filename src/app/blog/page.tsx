@@ -29,7 +29,7 @@ export default function BlogListPage() {
   useEffect(() => {
     async function fetchClients() {
       try {
-        const res = await fetch("/api/clients");
+        const res = await fetch("/api/clients?summary=1");
         const data = await res.json();
         setClients(Array.isArray(data) ? data : []);
       } catch (err) {
@@ -53,7 +53,7 @@ export default function BlogListPage() {
 
   return (
     <main
-      className="relative min-h-screen w-full bg-fixed bg-cover bg-center bg-no-repeat"
+      className="relative min-h-screen w-full bg-cover bg-center bg-no-repeat"
       style={{ backgroundImage: "url('/images/Blogpagebg.png')" }}
     >
       <div className="absolute inset-0 bg-black/40" />

@@ -1,10 +1,11 @@
 // src/app/api/clients/route.ts
 import { NextResponse } from "next/server";
-import { readClientsData } from "@/lib/data";
+import { readClientSummaries, readClientsData } from "@/lib/data";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const clients = await readClientsData();
+    const summary = new URL(request.url).searchParams.get("summary") === "1";
+    const clients = summary ? await readClientSummaries() : await readClientsData();
     return NextResponse.json(clients, { status: 200 });
   } catch (err: any) {
     console.error("[GET /api/clients] error:", err);
