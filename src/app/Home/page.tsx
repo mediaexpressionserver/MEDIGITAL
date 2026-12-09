@@ -1038,12 +1038,12 @@ useEffect(() => {
       ].map((step) => (
         <details
           key={step.title}
-          className="group rounded-xl border border-[#EEAA45]/70 bg-black/40 p-4 open:bg-[#EEAA45]"
+          className="group min-w-0 rounded-xl border border-[#EEAA45]/70 bg-black/40 p-4 text-center open:bg-[#EEAA45]"
         >
-          <summary className="cursor-pointer list-none text-lg font-bold text-[#EEAA45] marker:hidden group-open:text-black">
+          <summary className="cursor-pointer list-none break-words text-base font-bold leading-snug text-[#EEAA45] marker:hidden group-open:text-black">
             {step.title}
           </summary>
-          <p className="mt-3 text-sm leading-relaxed text-black">
+          <p className="mt-3 break-words text-sm leading-relaxed text-black">
             {step.description}
           </p>
         </details>
@@ -1630,12 +1630,12 @@ return (
         <article
           key={step.title}
           tabIndex={0}
-          className="group min-h-[72px] overflow-hidden rounded-xl border border-[#EEAA45]/70 bg-black/40 p-3 transition-all duration-300 ease-out hover:z-20 hover:min-h-[176px] hover:bg-[#EEAA45] hover:shadow-xl focus-within:z-20 focus-within:min-h-[176px] focus-within:bg-[#EEAA45] focus-within:shadow-xl"
+          className="group h-fit min-w-0 w-full overflow-hidden rounded-xl border border-[#EEAA45]/70 bg-black/40 p-3 text-center transition-all duration-300 ease-out hover:z-20 hover:bg-[#EEAA45] hover:shadow-xl focus-within:z-20 focus-within:bg-[#EEAA45] focus-within:shadow-xl"
         >
-          <h3 className="text-sm font-bold text-[#EEAA45] transition-colors group-hover:text-black group-focus-within:text-black">
+          <h3 className="break-words text-sm font-bold leading-snug text-[#EEAA45] transition-colors group-hover:text-black group-focus-within:text-black">
             {step.title}
           </h3>
-          <p className="mt-0 max-h-0 translate-y-2 overflow-hidden text-sm leading-relaxed text-black opacity-0 transition-all duration-300 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:mt-3 group-focus-within:max-h-40 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+          <p className="mx-auto mt-0 max-h-0 max-w-full translate-y-2 break-words overflow-hidden text-sm leading-relaxed text-black opacity-0 transition-all duration-300 group-hover:mt-3 group-hover:max-h-40 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:mt-3 group-focus-within:max-h-40 group-focus-within:translate-y-0 group-focus-within:opacity-100">
             {step.description}
           </p>
         </article>
